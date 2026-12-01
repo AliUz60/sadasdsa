@@ -1,23 +1,12 @@
-# Neon Chess
+# Neon Arcade
+İki oyun tek responsive website:
+- Neon Chess: Bot'a karşı ve aynı cihaz 1v1. chess.js ile yasal hamleler, rok, en passant, şah/mat, pat, terfi ve beraberlik.
+- Zombie Tank: canvas arcade survival; dalgalar, skor, enerji, parça ve yükseltmeler (enerji gücü, hız, kapasite, şarj hızı).
+- Menüden oyunlar arası geçiş, responsive tasarım.
 
-Modern, animasyonlu, responsive satranç web sitesi. Vercel'e statik site olarak deploy edilebilir.
+## Vercel deploy
+ZIP'i çıkarıp GitHub'a dosyaları kök dizine koy. Vercel'de Add New Project → repository. Framework preset `Other`, build command boş, output directory `.`. Deploy.
+Chess.js CDN kullanır; oyun için internet bağlantısı gerekir.
 
-## Özellikler
-- Bot'a karşı (Kolay / Orta / Zor)
-- Aynı cihazda yerel 1v1
-- Tam satranç kuralları için Chess.js: rok, en passant, şah, şah mat, pat, terfi, beraberlik kuralları ve yasal hamleler
-- Tıklayarak taş seçme, yasal hedef kareleri gösterme
-- Hamle geçmişi, alınan taşlar, hamle geri alma
-- Tahtayı çevirme
-- Terfi seçimi
-- Hareket/ışık/arayüz animasyonları, mobil responsive
-
-## Deploy (Vercel)
-1. ZIP'i aç ve dosyaları GitHub repository'ye yükle.
-2. Vercel'de **Add New → Project** ile repository seç.
-3. Framework Preset: **Other**; Build Command boş; Output Directory `.`.
-4. Deploy.
-
-Vercel'e doğrudan bu dosyaları yükleyen bir deployment yöntemi varsa `index.html`, `app.js`, `style.css` dosyalarını kök dizinde tut.
-
-Chess.js kütüphanesi CDN'den yüklenir (internet bağlantısı gerektirir).
+## Kontroller
+Tank: WASD / ok tuşları hareket, fare ile yön ve tıkla atış, Space sürekli arcade atışı. Mobil ekranda dokunmatik noktaya yönlenip dokunarak atış.

@@ -1,84 +1,37 @@
-<!doctype html>
-<html lang="tr">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0b0d17">
-  <title>Neon Chess — Satranç</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css">
-</head>
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090b14"><title>Neon Arcade</title><link rel="stylesheet" href="./style.css"></head>
 <body>
-  <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
-  <div class="app-shell">
-    <header class="topbar">
-      <a class="brand" href="#"><span class="brand-mark">♞</span><span>NEON<span class="brand-light">CHESS</span></span></a>
-      <div class="top-pill"><span class="pulse-dot"></span> Oyun hazır</div>
-      <button class="icon-button" id="settingsBtn" title="Oyun ayarları">⚙</button>
-    </header>
-    <main>
-      <section class="hero">
-        <div class="eyebrow"><span></span> STRATEJİ • ODAK • ZAFER</div>
-        <h1>Bir sonraki hamlen<br><span>oyunu değiştirsin.</span></h1>
-        <p>Modern satranç deneyimi. Botla kapış ya da aynı cihazda arkadaşınla oyna.</p>
-      </section>
-      <section class="game-layout">
-        <div class="board-column">
-          <div class="player-card" id="topPlayer">
-            <div class="avatar" id="topAvatar">♟</div><div class="player-meta"><b id="topName">Rakip</b><small id="topSub">Siyah taşlar</small></div><div class="clock" id="topClock">∞</div>
-          </div>
-          <div class="board-frame">
-            <div class="board" id="board" aria-label="Satranç tahtası"></div>
-          </div>
-          <div class="player-card bottom-player" id="bottomPlayer">
-            <div class="avatar" id="bottomAvatar">♙</div><div class="player-meta"><b id="bottomName">Sen</b><small id="bottomSub">Beyaz taşlar</small></div><div class="clock" id="bottomClock">∞</div>
-          </div>
-          <div class="board-actions">
-            <button class="action-button secondary" id="undoBtn">↶ <span>Geri al</span></button>
-            <button class="action-button secondary" id="flipBtn">⤢ <span>Tahtayı çevir</span></button>
-            <button class="action-button primary" id="newGameBtn">＋ <span>Yeni oyun</span></button>
-          </div>
-        </div>
-        <aside class="side-panel">
-          <div class="status-card">
-            <div class="status-heading"><span class="live-indicator"></span><span>OYUN DURUMU</span></div>
-            <div class="turn-row"><div class="turn-piece" id="turnPiece">♙</div><div><b id="turnTitle">Beyaz oynuyor</b><small id="turnDetail">Hamleni seç</small></div></div>
-            <div class="status-message" id="statusMessage">Tahtada bir taş seç ve hedef kareye tıkla.</div>
-          </div>
-          <div class="moves-card">
-            <div class="section-title"><span>Hamle geçmişi</span><span class="move-count" id="moveCount">0</span></div>
-            <div class="move-list" id="moveList"><div class="empty-moves">İlk hamleni yap ✨</div></div>
-          </div>
-          <div class="captured-card">
-            <div class="section-title">Alınan taşlar</div>
-            <div class="captured-row"><label>Beyaz</label><span id="capturedWhite">—</span></div>
-            <div class="captured-row"><label>Siyah</label><span id="capturedBlack">—</span></div>
-          </div>
-          <div class="tip-card"><span>✦</span><p><b>İpucu</b><br>Merkezi kontrol et, taşlarını geliştir ve şahını koru.</p></div>
-        </aside>
-      </section>
-    </main>
-    <footer>NEON CHESS <span>•</span> Her hamle yeni bir hikâye.</footer>
-  </div>
-  <div class="modal-backdrop show" id="startModal">
-    <div class="modal">
-      <div class="modal-symbol">♞</div><div class="eyebrow">OYUN MODU</div><h2>Nasıl oynamak istersin?</h2><p>Bir oyun modu seç, tahtaya geç.</p>
-      <div class="mode-grid">
-        <button class="mode-card selected" data-mode="bot"><span class="mode-icon">🤖</span><b>Bot'a karşı</b><small>Yapay zekâ rakip</small></button>
-        <button class="mode-card" data-mode="local"><span class="mode-icon">👥</span><b>Yerel 1v1</b><small>Aynı cihazda iki kişi</small></button>
-      </div>
-      <div id="botOptions" class="options">
-        <label>Taş rengin</label><div class="choice-row"><button class="choice selected" data-color="w">♙ Beyaz</button><button class="choice" data-color="b">♟ Siyah</button></div>
-        <label>Bot seviyesi</label><div class="choice-row"><button class="choice" data-level="1">Kolay</button><button class="choice selected" data-level="2">Orta</button><button class="choice" data-level="3">Zor</button></div>
-      </div>
-      <button class="start-button" id="startBtn">Oyuna başla <span>→</span></button>
-    </div>
-  </div>
-  <div class="modal-backdrop" id="promotionModal">
-    <div class="modal promotion-modal"><div class="eyebrow">PİYON TERFİSİ</div><h2>Hangi taşa dönüşsün?</h2><div class="promotion-options" id="promotionOptions"></div></div>
-  </div>
-  <div class="toast" id="toast"></div>
-  <script type="module" src="./app.js"></script>
-</body>
-</html>
+<div class="glow g1"></div><div class="glow g2"></div>
+<div class="shell">
+<header><div class="brand"><div class="brandicon">✦</div> NEON <span>ARCADE</span></div><div class="header-right"><span class="online-dot"></span> Oyun merkezi</div></header>
+<div class="layout">
+<aside class="sidebar"><div class="side-label">OYUNLAR</div><button class="nav active" data-view="home"><span>⌂</span> Ana menü</button><button class="nav" data-view="chess"><span>♞</span> Neon Chess</button><button class="nav" data-view="tank"><span>▣</span> Zombie Tank</button><div class="side-bottom"><div class="mini-card"><div class="mini-star">✧</div><b>Arcade dünyası</b><small>İki oyun, tek merkez.</small></div><small class="version">NEON ARCADE • WEB</small></div></aside>
+<main>
+<section id="homeView" class="view active">
+<div class="welcome"><div class="eyebrow">YOUR GAME SPACE</div><h1>Oyun dünyana<br><em>hoş geldin.</em></h1><p>Stratejini kur, dalgaları atlat. Oyun seç ve başla.</p></div>
+<div class="game-cards">
+<button class="game-card chess-card" data-open="chess"><div class="card-art chess-art"><div class="floating-chess">♜ ♞ ♝<br>♟ ♛ ♟</div><span class="art-tag">STRATEJİ</span></div><div class="card-content"><div><h2>Neon Chess</h2><p>Bot'a karşı veya aynı cihazda 1v1.</p></div><span class="arrow">↗</span></div></button>
+<button class="game-card tank-card" data-open="tank"><div class="card-art tank-art"><div class="tank-emoji">🛡️</div><div class="zombie-emoji">🧟　🧟</div><span class="art-tag">ARCADE SURVIVAL</span></div><div class="card-content"><div><h2>Zombie Tank</h2><p>Tankını geliştir, zombi dalgalarında hayatta kal.</p></div><span class="arrow">↗</span></div></button>
+</div>
+<div class="feature-row"><div><span class="feature-icon">⚡</span><b>Akıcı</b><small>Hafif ve hızlı oyunlar</small></div><div><span class="feature-icon">🎮</span><b>Tek merkez</b><small>Oyunlar arasında kolay geçiş</small></div><div><span class="feature-icon">✨</span><b>Modern UI</b><small>Animasyonlu neon tasarım</small></div></div>
+</section>
+<section id="chessView" class="view">
+<div class="view-head"><button class="back" data-open="home">← Menü</button><div><div class="eyebrow">STRATEGY MODE</div><h1>Neon <em>Chess</em></h1></div><button class="small-btn" id="chessSettings">⚙ Mod</button></div>
+<div class="chess-layout"><div class="board-wrap"><div class="player" id="chTop"><span class="player-avatar">♟</span><div><b id="topName">Bot</b><small id="topSub">Siyah taşlar</small></div><span class="clock">∞</span></div><div class="board" id="board"></div><div class="player"><span class="player-avatar">♙</span><div><b id="bottomName">Sen</b><small id="bottomSub">Beyaz taşlar</small></div><span class="clock">∞</span></div><div class="board-controls"><button class="small-btn" id="undoBtn">↶ Geri al</button><button class="small-btn" id="flipBtn">⤢ Çevir</button><button class="primary-btn" id="newChess">＋ Yeni oyun</button></div></div>
+<div class="chess-side"><div class="panel"><small class="panel-title">OYUN DURUMU</small><h3 id="turnTitle">Beyaz oynuyor</h3><p id="turnDetail">Hamleni seç</p><div class="statusbox" id="statusMessage">Bir taş seç, hedef kareye tıkla.</div></div><div class="panel"><div class="panel-title">HAMLELER <span id="moveCount">0</span></div><div id="moveList" class="move-list">Hamle geçmişi boş.</div></div><div class="panel"><div class="panel-title">ALINAN TAŞLAR</div><p class="captured" id="capturedWhite">Beyaz: —</p><p class="captured" id="capturedBlack">Siyah: —</p></div></div></div>
+</section>
+<section id="tankView" class="view">
+<div class="view-head"><button class="back" data-open="home">← Menü</button><div><div class="eyebrow">ARCADE SURVIVAL</div><h1>Zombie <em>Tank</em></h1></div><button class="small-btn" id="tankRestart">↻ Baştan</button></div>
+<div class="tank-hud"><div class="hudbox"><small>DALGA</small><b id="wave">1</b></div><div class="hudbox"><small>SKOR</small><b id="score">0</b></div><div class="hudbox"><small>ENERJİ</small><b id="hp">100</b></div><div class="hudbox"><small>PARÇA</small><b id="coins">0</b></div></div>
+<div class="tank-stage"><canvas id="tankCanvas" width="900" height="540"></canvas><div class="game-overlay" id="tankOverlay"><div class="overlay-box"><div class="eyebrow">SURVIVE THE WAVES</div><h2>Dalgalara hazır mısın?</h2><p>Tankını hareket ettir, arcade enerji atışlarıyla zombileri durdur. Dalga aralarında yükseltme satın al.</p><button class="primary-btn" id="tankStart">Oyuna başla</button></div></div></div>
+<div class="tank-controls"><span>⌨ WASD / Oklar: hareket</span><span>🖱️ Fare: yön & atış</span><span>📱 Mobil: dokunmatik kontrol</span></div>
+<div class="upgrade-area"><div class="upgrade-head"><div><div class="eyebrow">GARAGE</div><h2>Tank yükseltmeleri</h2></div><span class="garage-currency">✦ <b id="garageCoins">0</b> parça</span></div><div class="upgrade-grid"><button class="upgrade" data-up="power"><span>⚡</span><b>Enerji gücü</b><small>Atış etkisi +</small><em>15 parça</em></button><button class="upgrade" data-up="speed"><span>💨</span><b>Hareket</b><small>Tank hızı +</small><em>15 parça</em></button><button class="upgrade" data-up="armor"><span>🛡️</span><b>Koruma</b><small>Enerji kapasitesi +</small><em>20 parça</em></button><button class="upgrade" data-up="rapid"><span>🔋</span><b>Şarj hızı</b><small>Atış aralığı −</small><em>25 parça</em></button></div></div>
+</section>
+</main></div>
+<footer>NEON ARCADE <span>•</span> PLAY YOUR WAY</footer>
+</div>
+<div class="modal" id="chessModal"><div class="modalbox"><button class="close" id="closeChessModal">×</button><div class="eyebrow">CHESS GAME MODE</div><h2>Oyun modu seç</h2><div class="mode-select"><button class="mode-choice selected" data-mode="bot">🤖 Bot'a karşı</button><button class="mode-choice" data-mode="local">👥 Yerel 1v1</button></div><div id="botPrefs"><label>Rengin</label><div class="option-row"><button class="option selected" data-color="w">♙ Beyaz</button><button class="option" data-color="b">♟ Siyah</button></div><label>Bot seviyesi</label><div class="option-row"><button class="option" data-level="1">Kolay</button><button class="option selected" data-level="2">Orta</button><button class="option" data-level="3">Zor</button></div></div><button class="primary-btn wide" id="applyChess">Oyuna başla</button></div></div>
+<div class="modal" id="promoModal"><div class="modalbox"><h2>Piyon terfisi</h2><p>Hangi taşa dönüşsün?</p><div id="promoOptions" class="promo-row"></div></div></div>
+<div id="toast" class="toast"></div>
+<script type="module" src="./app.js"></script>
+</body></html>

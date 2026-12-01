@@ -1,163 +1,66 @@
-import { Chess } from "https://esm.sh/chess.js@1.2.0";
-
-const chess = new Chess();
-const boardEl = document.querySelector("#board");
-const $ = (id) => document.getElementById(id);
-const pieceGlyph = { w:{k:"♔",q:"♕",r:"♖",b:"♗",n:"♘",p:"♙"}, b:{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"} };
-const pieceNames={q:"Vezir",r:"Kale",b:"Fil",n:"At"};
-let selected=null, legalForSelected=[], lastMove=null, mode="bot", humanColor="w", botLevel=2, flipped=false, pendingPromotion=null, gameStarted=false, botThinking=false;
-let historySan=[], captured={w:[],b:[]};
-const pieceValue={p:100,n:320,b:330,r:500,q:900,k:20000};
-const files="abcdefgh";
-const squareName=(row,col)=>files[col]+(8-row);
-const coord=(sq)=>({row:8-Number(sq[1]),col:files.indexOf(sq[0])});
-function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2200);}
-function renderBoard(){
-  boardEl.innerHTML="";
-  const legalDest=legalForSelected.map(m=>m.to);
-  const lastSquares=lastMove?[lastMove.from,lastMove.to]:[];
-  for(let row=0;row<8;row++)for(let col=0;col<8;col++){
-    const r=flipped?7-row:row,c=flipped?7-col:col;
-    const sq=squareName(r,c), piece=chess.get(sq);
-    const tile=document.createElement("button");tile.className="square "+((r+c)%2===0?"light":"dark");
-    tile.dataset.square=sq;tile.setAttribute("aria-label",sq);
-    if(lastSquares.includes(sq))tile.classList.add("last-move");
-    if(sq===selected)tile.classList.add("selected");
-    if(legalDest.includes(sq))tile.classList.add(piece?"capture-target":"move-target");
-    if(chess.isCheck()&&piece?.type==="k"&&piece.color===chess.turn())tile.classList.add("in-check");
-    if(col===0)tile.insertAdjacentHTML("beforeend",`<span class="rank-label">${8-r}</span>`);
-    if(r===7)tile.insertAdjacentHTML("beforeend",`<span class="file-label">${files[c]}</span>`);
-    if(piece){const span=document.createElement("span");span.className=`piece ${piece.color==="w"?"white-piece":"black-piece"}`;span.textContent=pieceGlyph[piece.color][piece.type];tile.appendChild(span);}
-    if(legalDest.includes(sq)&&!piece){const dot=document.createElement("span");dot.className="move-dot";tile.appendChild(dot);}
-    tile.addEventListener("click",()=>onSquare(sq));boardEl.appendChild(tile);
-  }
-}
-function onSquare(sq){
-  if(!gameStarted||chess.isGameOver()||botThinking||(mode==="bot"&&chess.turn()!==humanColor))return;
-  const piece=chess.get(sq);
-  if(selected&&legalForSelected.some(m=>m.to===sq)){
-    const candidates=legalForSelected.filter(m=>m.to===sq);
-    if(candidates.some(m=>m.promotion)){showPromotion(candidates);return;}
-    makeMove({from:selected,to:sq});return;
-  }
-  if(piece&&piece.color===chess.turn()){
-    selected=sq;legalForSelected=chess.moves({square:sq,verbose:true});renderBoard();return;
-  }
-  selected=null;legalForSelected=[];renderBoard();
-}
-function showPromotion(moves){
-  pendingPromotion=moves;
-  const box=$("promotionOptions");box.innerHTML="";
-  for(const type of ["q","r","b","n"]){
-    const color=chess.turn();const btn=document.createElement("button");btn.className="promotion-piece";btn.innerHTML=`<span>${pieceGlyph[color][type]}</span><small>${pieceNames[type]}</small>`;
-    btn.onclick=()=>{$("promotionModal").classList.remove("show");makeMove({from:moves[0].from,to:moves[0].to,promotion:type});pendingPromotion=null;};box.appendChild(btn);
-  }
-  $("promotionModal").classList.add("show");
-}
-function makeMove(move){
-  try{
-    const result=chess.move(move);
-    if(!result)return;
-    if(result.captured)captured[result.color].push(result.captured);
-    historySan.push(result.san);lastMove={from:result.from,to:result.to};selected=null;legalForSelected=[];
-    render();if(mode==="bot"&&!chess.isGameOver()&&chess.turn()!==humanColor)botMove();
-  }catch(e){console.warn(e);}
-}
-function evalPosition(){
-  if(chess.isCheckmate())return chess.turn()==="w"?-100000:100000;
-  let score=0;
-  const center=["d4","e4","d5","e5","c4","f4","c5","f5"];
-  for(const sq of chess.board().flatMap((rank,r)=>rank.map((p,c)=>p?{p,sq:squareName(r,c)}:null).filter(Boolean))){
-    const p=sq.p;let val=pieceValue[p.type];
-    const {row,col}=coord(sq.sq);const centerBonus=(3.5-Math.abs(3.5-col))+(3.5-Math.abs(3.5-row));
-    if(p.type==="p")val+= (p.color==="w"?(6-row):(row-1))*7;
-    if(["n","b"].includes(p.type))val+=centerBonus*5;
-    if(center.includes(sq.sq))val+=8;
-    score+=p.color==="w"?val:-val;
-  }
-  return score;
-}
-function minimax(depth,alpha,beta,maximizing){
-  if(depth===0||chess.isGameOver())return evalPosition();
-  const moves=chess.moves({verbose:true});
-  moves.sort((a,b)=>moveOrder(b)-moveOrder(a));
-  if(maximizing){let best=-Infinity;for(const m of moves){chess.move(m);best=Math.max(best,minimax(depth-1,alpha,beta,false));chess.undo();alpha=Math.max(alpha,best);if(beta<=alpha)break;}return best;}
-  let best=Infinity;for(const m of moves){chess.move(m);best=Math.min(best,minimax(depth-1,alpha,beta,true));chess.undo();beta=Math.min(beta,best);if(beta<=alpha)break;}return best;
-}
-function moveOrder(m){return (m.captured?pieceValue[m.captured]*10-pieceValue[m.piece]:0)+(m.promotion?800:0)+(m.san.includes("+")?40:0);}
-function chooseBotMove(){
-  const moves=chess.moves({verbose:true});if(!moves.length)return null;
-  moves.sort((a,b)=>moveOrder(b)-moveOrder(a));
-  const depth=botLevel===1?1:botLevel===2?2:3;
-  let best=null,bestScore=-Infinity;
-  for(const m of moves){
-    chess.move(m);const score=minimax(depth-1,-Infinity,Infinity,chess.turn()==="w");chess.undo();
-    // Bot seeks score from its own perspective.
-    const botIsWhite=humanColor==="b";
-    const adjusted=botIsWhite?score:-score;
-    const noise=botLevel===1?(Math.random()*100-50):botLevel===2?(Math.random()*12-6):0;
-    const final=adjusted+noise;
-    if(best===null||final>bestScore){best=m;bestScore=final;}
-  }
-  return best;
-}
-function botMove(){
-  if(chess.isGameOver()||chess.turn()===humanColor)return;
-  botThinking=true;$("turnDetail").textContent="Bot düşünüyor…";renderStatus();
-  setTimeout(()=>{const m=chooseBotMove();botThinking=false;if(m)makeMove({from:m.from,to:m.to,promotion:m.promotion});},420);
-}
-function render(){
-  renderBoard();renderStatus();renderMoves();renderCaptured();renderPlayers();
-}
-function renderStatus(){
-  const turn=chess.turn(), check=chess.isCheck();
-  $("turnPiece").textContent=pieceGlyph[turn][ "p"];
-  $("turnTitle").textContent=turn==="w"?"Beyaz oynuyor":"Siyah oynuyor";
-  if(chess.isCheckmate()){$("turnTitle").textContent="Şah mat!";$("turnDetail").textContent=`${turn==="w"?"Siyah":"Beyaz"} kazandı`; $("statusMessage").textContent="Oyun şah mat ile sona erdi. Yeni oyun başlatabilirsin.";}
-  else if(chess.isDraw()){$("turnTitle").textContent="Berabere";$("turnDetail").textContent=chess.isStalemate()?"Pat":"Beraberlik";$("statusMessage").textContent="Oyun berabere bitti.";}
-  else {$("turnDetail").textContent=botThinking?"Bot düşünüyor…":check?"Şah!":"Hamleni seç";$("statusMessage").textContent=check?"Şah altındasın! Şahını güvene al.":botThinking?"Bot hamlesini hesaplıyor…":"Tahtada bir taş seç ve hedef kareye tıkla.";}
-  $("moveCount").textContent=String(historySan.length);
-}
-function renderMoves(){
-  const list=$("moveList");if(!historySan.length){list.innerHTML='<div class="empty-moves">İlk hamleni yap ✨</div>';return;}
-  list.innerHTML="";
-  for(let i=0;i<historySan.length;i+=2){const row=document.createElement("div");row.className="move-row";row.innerHTML=`<span class="move-number">${Math.floor(i/2)+1}.</span><span>${historySan[i]||""}</span><span>${historySan[i+1]||""}</span>`;list.appendChild(row);}
-  list.scrollTop=list.scrollHeight;
-}
-function renderCaptured(){
-  const glyphs=(list,color)=>list.map(p=>pieceGlyph[color][p]).join(" ")||"—";
-  $("capturedWhite").textContent=glyphs(captured.b,"b");
-  $("capturedBlack").textContent=glyphs(captured.w,"w");
-}
-function renderPlayers(){
-  if(mode==="local"){
-    $("topName").textContent="Oyuncu 2";$("bottomName").textContent="Oyuncu 1";$("topSub").textContent="Siyah taşlar";$("bottomSub").textContent="Beyaz taşlar";
-  }else{
-    $("topName").textContent=humanColor==="w"?"NEON BOT":"Sen";$("bottomName").textContent=humanColor==="w"?"Sen":"NEON BOT";
-    $("topSub").textContent=humanColor==="w"?"Siyah • Bot":"Siyah taşlar";$("bottomSub").textContent=humanColor==="w"?"Beyaz taşlar":"Beyaz • Bot";
-  }
-}
-function resetGame(){
-  chess.reset();selected=null;legalForSelected=[];lastMove=null;historySan=[];captured={w:[],b:[]};flipped=false;botThinking=false;gameStarted=true;
-  render();if(mode==="bot"&&humanColor==="b")botMove();
-}
-function undo(){
-  if(!historySan.length)return;
-  if(mode==="bot"&&historySan.length>=2){chess.undo();chess.undo();historySan.splice(-2);}
-  else{chess.undo();historySan.pop();}
-  // Rebuild capture tracking from the move history after undo.
-  captured={w:[],b:[]};const temp=new Chess();
-  for(const san of historySan){const m=temp.move(san);if(m.captured)captured[m.color].push(m.captured);}
-  lastMove=historySan.length?(()=>{const t=new Chess();let last;historySan.forEach(s=>last=t.move(s));return {from:last.from,to:last.to};})():null;
-  selected=null;legalForSelected=[];render();
-}
-$("undoBtn").onclick=undo;
-$("flipBtn").onclick=()=>{flipped=!flipped;renderBoard();};
-$("newGameBtn").onclick=()=>openModal();
-$("settingsBtn").onclick=()=>openModal();
-function openModal(){$("startModal").classList.add("show");}
-document.querySelectorAll(".mode-card").forEach(btn=>btn.onclick=()=>{document.querySelectorAll(".mode-card").forEach(b=>b.classList.remove("selected"));btn.classList.add("selected");mode=btn.dataset.mode;$("botOptions").style.display=mode==="bot"?"block":"none";});
-document.querySelectorAll("[data-color]").forEach(btn=>btn.onclick=()=>{document.querySelectorAll("[data-color]").forEach(b=>b.classList.remove("selected"));btn.classList.add("selected");humanColor=btn.dataset.color;});
-document.querySelectorAll("[data-level]").forEach(btn=>btn.onclick=()=>{document.querySelectorAll("[data-level]").forEach(b=>b.classList.remove("selected"));btn.classList.add("selected");botLevel=Number(btn.dataset.level);});
-$("startBtn").onclick=()=>{$("startModal").classList.remove("show");resetGame();};
-render();
+import {Chess} from "https://esm.sh/chess.js@1.2.0";
+const $=id=>document.getElementById(id);
+const views={home:$("homeView"),chess:$("chessView"),tank:$("tankView")};
+function go(view){Object.values(views).forEach(v=>v.classList.remove("active"));views[view].classList.add("active");document.querySelectorAll(".nav").forEach(n=>n.classList.toggle("active",n.dataset.view===view));if(view==="tank")tankResize();}
+document.querySelectorAll(".nav").forEach(b=>b.onclick=()=>go(b.dataset.view));
+document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>go(b.dataset.open));
+document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>go(b.dataset.open));
+document.querySelectorAll(".game-card").forEach(b=>b.onclick=()=>go(b.dataset.open));
+const toast=(m)=>{const t=$("toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),1800)};
+// Chess
+const chess=new Chess(),glyph={w:{k:"♔",q:"♕",r:"♖",b:"♗",n:"♘",p:"♙"},b:{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"}},files="abcdefgh";
+let sel=null,avail=[],last=null,mode="bot",human="w",level=2,flip=false,thinking=false,sans=[],captures={w:[],b:[]};
+const val={p:100,n:320,b:330,r:500,q:900,k:20000},sq=(r,c)=>files[c]+(8-r),coord=s=>({r:8-Number(s[1]),c:files.indexOf(s[0])});
+function renderBoard(){const board=$("board");board.innerHTML="";for(let r0=0;r0<8;r0++)for(let c0=0;c0<8;c0++){let r=flip?7-r0:r0,c=flip?7-c0:c0,s=sq(r,c),p=chess.get(s),tile=document.createElement("button");tile.className="square "+((r+c)%2?"dark":"light");if(last?.from===s||last?.to===s)tile.classList.add("last-move");if(sel===s)tile.classList.add("selected");if(avail.some(m=>m.to===s))tile.classList.add(p?"capture-target":"move-target");if(chess.isCheck()&&p?.type==="k"&&p.color===chess.turn())tile.classList.add("in-check");if(c===0)tile.innerHTML+=`<span class="coord">${8-r}</span>`;if(r===7)tile.innerHTML+=`<span class="coord file">${files[c]}</span>`;if(p){let e=document.createElement("span");e.className="piece "+(p.color==="w"?"white-piece":"black-piece");e.textContent=glyph[p.color][p.type];tile.append(e)}if(avail.some(m=>m.to===s)&&!p)tile.insertAdjacentHTML("beforeend",'<span class="move-dot"></span>');tile.onclick=()=>squareClick(s);board.append(tile)}}
+function squareClick(s){if(!gameActive||chess.isGameOver()||thinking||(mode==="bot"&&chess.turn()!==human))return;let p=chess.get(s);if(sel&&avail.some(m=>m.to===s)){let ms=avail.filter(m=>m.to===s);if(ms.some(m=>m.promotion)){promotion(ms);return;}move({from:sel,to:s});return;}if(p&&p.color===chess.turn()){sel=s;avail=chess.moves({square:s,verbose:true});renderBoard();}else{sel=null;avail=[];renderBoard()}}
+function promotion(moves){$("promoOptions").innerHTML="";["q","r","b","n"].forEach(t=>{let b=document.createElement("button");b.textContent=glyph[chess.turn()][t];b.onclick=()=>{$("promoModal").classList.remove("show");move({from:moves[0].from,to:moves[0].to,promotion:t})};$("promoOptions").append(b)});$("promoModal").classList.add("show")}
+function move(m){let z=chess.move(m);if(!z)return;if(z.captured)captures[z.color].push(z.captured);sans.push(z.san);last={from:z.from,to:z.to};sel=null;avail=[];renderChess();if(mode==="bot"&&chess.turn()!==human&&!chess.isGameOver())botMove()}
+function score(){if(chess.isCheckmate())return chess.turn()==="w"?-100000:100000;let s=0;for(let r=0;r<8;r++)for(let c=0;c<8;c++){let p=chess.board()[r][c];if(!p)continue;let v=val[p.type],center=3.5-Math.abs(3.5-c)+3.5-Math.abs(3.5-r);if(p.type==="p")v+=(p.color==="w"?(6-r):(r-1))*7;if(["n","b"].includes(p.type))v+=center*5;s+=p.color==="w"?v:-v}return s}
+function order(m){return(m.captured?val[m.captured]*10-val[m.piece]:0)+(m.promotion?850:0)+(m.san.includes("+")?30:0)}
+function minimax(d,a,b,max){if(d===0||chess.isGameOver())return score();let ms=chess.moves({verbose:true}).sort((x,y)=>order(y)-order(x));if(max){let best=-Infinity;for(let m of ms){chess.move(m);best=Math.max(best,minimax(d-1,a,b,false));chess.undo();a=Math.max(a,best);if(b<=a)break}return best}let best=Infinity;for(let m of ms){chess.move(m);best=Math.min(best,minimax(d-1,a,b,true));chess.undo();b=Math.min(b,best);if(b<=a)break}return best}
+function botChoice(){let ms=chess.moves({verbose:true}),best=null,bs=-Infinity,d=level===1?1:level===2?2:3,botWhite=human==="b";for(let m of ms){chess.move(m);let sc=minimax(d-1,-Infinity,Infinity,chess.turn()==="w");chess.undo();sc=botWhite?sc:-sc;if(level===1)sc+=(Math.random()-.5)*110;else if(level===2)sc+=(Math.random()-.5)*10;if(best===null||sc>bs){best=m;bs=sc}}return best}
+function botMove(){thinking=true;statusChess();setTimeout(()=>{let m=botChoice();thinking=false;if(m)move({from:m.from,to:m.to,promotion:m.promotion});},350)}
+function renderChess(){renderBoard();statusChess();movesChess();capturedChess();playersChess()}
+function statusChess(){let t=chess.turn(),check=chess.isCheck();$("turnTitle").textContent=chess.isCheckmate()?"Şah mat!":chess.isDraw()?"Berabere":t==="w"?"Beyaz oynuyor":"Siyah oynuyor";$("turnDetail").textContent=chess.isCheckmate()?`${t==="w"?"Siyah":"Beyaz"} kazandı`:chess.isDraw()?"Oyun sona erdi":thinking?"Bot düşünüyor…":check?"Şah!":"Hamleni seç";$("statusMessage").textContent=chess.isCheckmate()?"Şah mat! Yeni oyun başlat.":chess.isDraw()?"Beraberlik oluştu.":thinking?"Bot hamlesini hesaplıyor…":check?"Şah altındasın, şahını güvene al.":"Bir taş seç ve hedef kareye tıkla."}
+function movesChess(){let l=$("moveList");l.innerHTML="";if(!sans.length){l.textContent="Hamle geçmişi boş.";return}for(let i=0;i<sans.length;i+=2){let row=document.createElement("div");row.className="move-row";row.innerHTML=`<span>${i/2+1}.</span><span>${sans[i]||""}</span><span>${sans[i+1]||""}</span>`;l.append(row)}$("moveCount").textContent=sans.length}
+function capturedChess(){$("capturedWhite").textContent="Beyaz: "+(captures.b.map(p=>glyph.b[p]).join(" ")||"—");$("capturedBlack").textContent="Siyah: "+(captures.w.map(p=>glyph.w[p]).join(" ")||"—")}
+function playersChess(){if(mode==="local"){$("topName").textContent="Oyuncu 2";$("bottomName").textContent="Oyuncu 1";$("topSub").textContent="Siyah taşlar";$("bottomSub").textContent="Beyaz taşlar"}else{$("topName").textContent=human==="w"?"Arcade Bot":"Sen";$("bottomName").textContent=human==="w"?"Sen":"Arcade Bot";$("topSub").textContent="Siyah taşlar";$("bottomSub").textContent="Beyaz taşlar"}}
+let gameActive=false;
+function resetChess(){chess.reset();sans=[];captures={w:[],b:[]};sel=null;avail=[];last=null;flip=false;thinking=false;gameActive=true;renderChess();if(mode==="bot"&&human==="b")botMove()}
+$("undoBtn").onclick=()=>{if(!sans.length)return;if(mode==="bot"&&sans.length>=2){chess.undo();chess.undo();sans.splice(-2)}else{chess.undo();sans.pop()}captures={w:[],b:[]};let temp=new Chess();sans.forEach(s=>{let m=temp.move(s);if(m.captured)captures[m.color].push(m.captured)});if(sans.length){let t=new Chess(),lm;sans.forEach(s=>lm=t.move(s));last={from:lm.from,to:lm.to}}else last=null;sel=null;avail=[];renderChess()};
+$("flipBtn").onclick=()=>{flip=!flip;renderBoard()};$("newChess").onclick=()=>openChessModal();$("chessSettings").onclick=()=>openChessModal();
+function openChessModal(){$("chessModal").classList.add("show")}
+$("closeChessModal").onclick=()=>$("chessModal").classList.remove("show");
+document.querySelectorAll(".mode-choice").forEach(b=>b.onclick=()=>{document.querySelectorAll(".mode-choice").forEach(x=>x.classList.remove("selected"));b.classList.add("selected");mode=b.dataset.mode;$("botPrefs").style.display=mode==="bot"?"block":"none"});
+document.querySelectorAll("[data-color]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-color]").forEach(x=>x.classList.remove("selected"));b.classList.add("selected");human=b.dataset.color});
+document.querySelectorAll("[data-level]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-level]").forEach(x=>x.classList.remove("selected"));b.classList.add("selected");level=+b.dataset.level});
+$("applyChess").onclick=()=>{$("chessModal").classList.remove("show");resetChess()};
+renderChess();$("chessModal").classList.add("show");
+// Tank arcade canvas: abstract arcade blaster and fictional zombie targets
+const canvas=$("tankCanvas"),ctx=canvas.getContext("2d");let W=900,H=540,playing=false,raf=null,mouse={x:450,y:230},keys={},player={x:450,y:270,a:0,hp:100,maxhp:100,speed:2.6,power:1,rate:520,lastShot:0},zombies=[],shots=[],particles=[],wave=1,score=0,coins=0,spawnLeft=0,spawnTimer=0,upgrades={power:0,speed:0,armor:0,rapid:0};
+function tankResize(){/* canvas uses normalized fixed resolution and CSS scaling */}
+function startTank(){playing=true;$("tankOverlay").classList.remove("show");wave=1;score=0;spawnLeft=7;spawnTimer=0;zombies=[];shots=[];particles=[];player.x=W/2;player.y=H/2;player.hp=player.maxhp;renderHud();loop()}
+$("tankStart").onclick=startTank;$("tankRestart").onclick=()=>{playing=false;if(raf)cancelAnimationFrame(raf);$("tankOverlay").classList.add("show");$("tankOverlay").querySelector("h2").textContent="Yeni tura hazır mısın?";$("tankOverlay").querySelector("p").textContent="Başla ve yeni zombi dalgasıyla karşılaş."};
+function renderHud(){$("wave").textContent=wave;$("score").textContent=score;$("hp").textContent=Math.max(0,Math.round(player.hp));$("coins").textContent=coins;$("garageCoins").textContent=coins}
+const rand=(a,b)=>a+Math.random()*(b-a);
+function spawnZombie(){let edge=Math.floor(Math.random()*4),x=edge===0?rand(0,W):edge===1?W:rand(0,W),y=edge===2?rand(0,H):edge===3?H:rand(0,H);zombies.push({x,y,hp:2+Math.floor(wave*.25),speed:rand(.45,.75)+wave*.04,r:17+rand(-3,3),a:0})}
+function shoot(now){if(now-player.lastShot<Math.max(140,player.rate-upgrades.rapid*45))return;player.lastShot=now;shots.push({x:player.x+Math.cos(player.a)*28,y:player.y+Math.sin(player.a)*28,vx:Math.cos(player.a)*7.4,vy:Math.sin(player.a)*7.4,life:80,power:player.power+upgrades.power})}
+canvas.addEventListener("mousemove",e=>{let r=canvas.getBoundingClientRect();mouse.x=(e.clientX-r.left)/r.width*W;mouse.y=(e.clientY-r.top)/r.height*H});
+canvas.addEventListener("mousedown",e=>{if(playing&&e.button===0)shoot(performance.now())});
+canvas.addEventListener("touchstart",e=>{if(!playing)return;let t=e.touches[0],r=canvas.getBoundingClientRect();mouse.x=(t.clientX-r.left)/r.width*W;mouse.y=(t.clientY-r.top)/r.height*H;shoot(performance.now());},{passive:true});
+document.addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(e.key.toLowerCase()))e.preventDefault()});
+document.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+function drawArena(){ctx.fillStyle="#101725";ctx.fillRect(0,0,W,H);ctx.strokeStyle="#1b2635";ctx.lineWidth=1;for(let x=0;x<W;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}for(let i=0;i<36;i++){let x=(i*97+31)%W,y=(i*67+13)%H;ctx.fillStyle="#202b38";ctx.fillRect(x,y,2,2)}}
+function drawTank(){ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.a);ctx.shadowColor="#53e6c8";ctx.shadowBlur=12;ctx.fillStyle="#344b52";ctx.strokeStyle="#8ce4ce";ctx.lineWidth=2;roundRect(-22,-18,44,36,8);ctx.fill();ctx.stroke();ctx.shadowBlur=0;ctx.fillStyle="#17262d";ctx.fillRect(-18,-21,36,5);ctx.fillRect(-18,16,36,5);ctx.fillStyle="#56cfb7";roundRect(-9,-11,18,22,4);ctx.fill();ctx.fillStyle="#a5f3e2";roundRect(0,-4,35,8,3);ctx.fill();ctx.restore()}
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+function drawZombie(z){ctx.save();ctx.translate(z.x,z.y);ctx.rotate(z.a);ctx.fillStyle="#598c60";ctx.strokeStyle="#a2d48b";ctx.lineWidth=2;ctx.shadowColor="#5dd777";ctx.shadowBlur=5;ctx.beginPath();ctx.arc(0,0,z.r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.shadowBlur=0;ctx.fillStyle="#233b2c";ctx.fillRect(-8,-5,4,5);ctx.fillRect(5,-5,4,5);ctx.fillStyle="#9ddc87";ctx.beginPath();ctx.arc(-2,7,5,0,Math.PI);ctx.fill();ctx.restore()}
+function draw(){drawArena();for(const s of shots){ctx.fillStyle="#8bf4de";ctx.shadowColor="#63f0d3";ctx.shadowBlur=13;ctx.beginPath();ctx.arc(s.x,s.y,4,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0}zombies.forEach(drawZombie);particles.forEach(p=>{ctx.globalAlpha=p.life/20;ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,3,3);ctx.globalAlpha=1});drawTank();ctx.fillStyle="#d3f8ef";ctx.font="12px Inter";ctx.fillText("WAVE "+wave,14,20)}
+function loop(){if(!playing)return;let now=performance.now();let dx=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),dy=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);if(dx||dy){let a=Math.atan2(dy,dx);player.x+=Math.cos(a)*player.speed;player.y+=Math.sin(a)*player.speed}player.x=Math.max(28,Math.min(W-28,player.x));player.y=Math.max(28,Math.min(H-28,player.y));player.a=Math.atan2(mouse.y-player.y,mouse.x-player.x);if(keys[" "])shoot(now);
+if(spawnLeft>0&&now-spawnTimer>900){spawnZombie();spawnLeft--;spawnTimer=now}zombies.forEach(z=>{z.a=Math.atan2(player.y-z.y,player.x-z.x);z.x+=Math.cos(z.a)*z.speed;z.y+=Math.sin(z.a)*z.speed;if(Math.hypot(z.x-player.x,z.y-player.y)<z.r+20&&now%18<2){player.hp-=.55;particles.push({x:player.x+rand(-12,12),y:player.y+rand(-12,12),life:18,color:"#fca5a5"})}});
+shots.forEach(s=>{s.x+=s.vx;s.y+=s.vy;s.life--;for(let z of zombies){if(z.hp>0&&Math.hypot(z.x-s.x,z.y-s.y)<z.r+5){z.hp-=s.power;s.life=0;for(let i=0;i<6;i++)particles.push({x:z.x+rand(-9,9),y:z.y+rand(-9,9),life:18,color:"#a3e8a0"});if(z.hp<=0){score+=10;coins+=3;renderHud()}break}}});
+shots=shots.filter(s=>s.life>0&&s.x>-10&&s.y>-10&&s.x<W+10&&s.y<H+10);zombies=zombies.filter(z=>z.hp>0);particles.forEach(p=>{p.life--;p.x+=rand(-.5,.5);p.y+=rand(-.5,.5)});particles=particles.filter(p=>p.life>0);
+if(spawnLeft===0&&zombies.length===0){wave++;spawnLeft=6+wave*2;spawnTimer=now;player.hp=Math.min(player.maxhp,player.hp+8);coins+=5;toast(`Dalga ${wave}! +5 parça`)}
+if(player.hp<=0){playing=false;$("tankOverlay").classList.add("show");$("tankOverlay").querySelector("h2").textContent="Tank enerjisi tükendi";$("tankOverlay").querySelector("p").textContent=`Skor: ${score} • Dalga: ${wave}. Yükseltmelerini kullanıp tekrar dene.`;$("tankStart").textContent="Tekrar oyna"}
+draw();renderHud();raf=requestAnimationFrame(loop)}
+document.querySelectorAll("[data-up]").forEach(b=>b.onclick=()=>{let k=b.dataset.up,cost={power:15,speed:15,armor:20,rapid:25}[k];if(coins<cost){toast("Yeterli parçan yok!");return}coins-=cost;upgrades[k]++;if(k==="speed")player.speed+=.3;if(k==="power")player.power++;if(k==="armor"){player.maxhp+=15;player.hp+=15}if(k==="rapid")player.rate=Math.max(180,player.rate-45);renderHud();toast("Yükseltme alındı!")});
+renderHud();drawArena();drawTank();
